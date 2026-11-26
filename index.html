@@ -660,9 +660,9 @@ function enter(){var c=S.pc.trim().toLowerCase(),p=S.pp.trim();
 var s=S.students.filter(function(x){return x.code.toLowerCase()===c&&x.phone===p})[0];S.who=s||null;S.err=s?'':'الكود أو رقم الموبايل غلط';S.anim=false;render()}
 /* ---- parent sync (optional). Data stays on the phone unless he sets a server address and taps publish. ---- */
 (function(){
-var SK='attsync1',Y={url:'',key:'',fees:false,last:0,msg:'',busy:false};
+var SK='attsync1',Y={url:'',key:'',fees:false,auto:true,pending:false,last:0,msg:'',busy:false};
 try{Y=Object.assign(Y,JSON.parse(localStorage.getItem(SK)||'{}'))}catch(e){}Y.busy=false;
-function ysave(){try{localStorage.setItem(SK,JSON.stringify({url:Y.url,key:Y.key,fees:Y.fees,last:Y.last}))}catch(e){}}
+function ysave(){try{localStorage.setItem(SK,JSON.stringify({url:Y.url,key:Y.key,fees:Y.fees,auto:Y.auto,pending:Y.pending,last:Y.last}))}catch(e){}}
 function rnd(n){var A='ABCDEFGHJKMNPQRSTUVWXYZ23456789',r=crypto.getRandomValues(new Uint8Array(n)),o='';for(var i=0;i<n;i++)o+=A[r[i]%A.length];return o}
 function sha(t){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(t)).then(function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')})}
 function ensureCodes(){var ch=0;S.students.forEach(function(s){if(!s.pcode){s.pcode=rnd(14);ch=1}});if(ch)save()}
@@ -671,17 +671,31 @@ function link(s){return base()+'/#'+s.pcode}
 function gname(id){var g=grp(id);return g?g.name:''}
 window.psSet=function(k,v){Y[k]=v;ysave()};
 window.psKey=function(){if(!Y.key){Y.key=rnd(32);ysave()}Y.showKey=true;S.anim=false;render()};
-window.psPublish=function(){if(Y.busy)return;var u=base();if(!/^https?:\/\//.test(u)){Y.msg='اكتب عنوان السيرفر الأول';render();return}if(!Y.key){Y.msg='اعمل مفتاح المدرس الأول';render();return}
-if(!S.students.length){Y.msg='مفيش طلاب للنشر';render();return}
-ensureCodes();Y.busy=true;Y.msg='جاري النشر...';S.anim=false;render();
-Promise.all(S.students.map(function(s){var att=Object.keys(S.att).filter(function(d){return S.att[d][s.code]}).sort();
+var lastSig='',tmr=null,rtm=null;
+function build(){ensureCodes();return Promise.all(S.students.map(function(s){var att=Object.keys(S.att).filter(function(d){return S.att[d][s.code]}).sort();
 var gr=S.exams.filter(function(e){return e.group===s.group&&(e.scores[s.code]!==undefined||(e.absent&&e.absent[s.code]))}).map(function(e){return{exam:e.name,score:e.scores[s.code],max:e.max,absent:!!(e.absent&&e.absent[s.code])}});
 var fees=Object.keys(S.pay).sort().map(function(m){return{month:m,paid:!!S.pay[m][s.code]}});
-return sha(s.pcode).then(function(h){return{code_hash:h,name:s.name,group:gname(s.group),attendance:att,grades:gr,fees:fees,show_fees:!!Y.fees}})}))
-.then(function(list){return fetch(u+'/api/publish',{method:'POST',headers:{'authorization':'Bearer '+Y.key,'content-type':'application/json'},body:JSON.stringify({students:list})})})
-.then(function(r){if(r.status===403)throw new Error('المفتاح مش مطابق للسيرفر');if(!r.ok)throw new Error('السيرفر رفض ('+r.status+')');return r.json()})
-.then(function(j){Y.last=Date.now();Y.msg='تم نشر '+j.count+' طالب';Y.busy=false;ysave();render()})
-.catch(function(e){Y.busy=false;Y.msg='فشل النشر: '+(e&&e.message&&e.message.indexOf('Failed')<0?e.message:'مفيش اتصال بالسيرفر');render()})};
+return sha(s.pcode).then(function(h){return{code_hash:h,name:s.name,group:gname(s.group),attendance:att,grades:gr,fees:fees,show_fees:!!Y.fees}})}))}
+function ready(){return /^https?:\/\//.test(base())&&!!Y.key&&S.students.length>0}
+function pub(silent){if(Y.busy)return;var u=base();
+if(!silent){if(!/^https?:\/\//.test(u)){Y.msg='اكتب عنوان السيرفر الأول';render();return}if(!Y.key){Y.msg='اعمل مفتاح المدرس الأول';render();return}if(!S.students.length){Y.msg='مفيش طلاب للنشر';render();return}}
+else if(!ready())return;
+Y.busy=true;if(!silent){Y.msg='جاري النشر...';S.anim=false;render()}
+var sigp;
+build().then(function(list){var sig=JSON.stringify(list);sigp=sig;if(silent&&sig===lastSig&&!Y.pending){Y.busy=false;return null}
+return fetch(u+'/api/publish',{method:'POST',headers:{'authorization':'Bearer '+Y.key,'content-type':'application/json'},body:JSON.stringify({students:list})}).then(function(r){if(r.status===403)throw new Error('المفتاح مش مطابق للسيرفر');if(!r.ok)throw new Error('السيرفر رفض ('+r.status+')');return r.json()})})
+.then(function(j){if(!j)return;lastSig=sigp;Y.pending=false;Y.last=Date.now();Y.msg=(silent?'نشر تلقائي: ':'')+'تم نشر '+j.count+' طالب';Y.busy=false;ysave();rr(silent)})
+.catch(function(e){Y.busy=false;Y.pending=true;var off=!e||!e.message||e.message.indexOf('Failed')>=0||e.message.indexOf('NetworkError')>=0||e.message.indexOf('Load failed')>=0;
+Y.msg=off?'مفيش اتصال. هيحاول تاني لوحده':'فشل النشر: '+e.message;ysave();schedRetry();rr(silent)})}
+function rr(silent){if(silent&&document.activeElement&&/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName))return;if(S.tab===4||!silent)render()}
+function schedRetry(){clearTimeout(rtm);rtm=setTimeout(function(){if(Y.pending)pub(true)},120000)}
+window.psPublish=function(){pub(false)};
+window.psAutoSet=function(v){Y.auto=!!v;ysave();if(Y.auto)schedAuto()};
+function schedAuto(){if(!Y.auto||!ready())return;clearTimeout(tmr);tmr=setTimeout(function(){pub(true)},6000)}
+var _save=window.save;window.save=function(){_save.apply(this,arguments);schedAuto()};
+window.addEventListener('online',function(){if(Y.pending)pub(true)});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&Y.pending)pub(true)});
+if(Y.pending)setTimeout(function(){pub(true)},4000);
 window.psCards=function(g){ensureCodes();Y.cards=g||'all';Y.showKey=false;S.anim=false;render();window.scrollTo(0,0)};
 window.psWa=function(c){var s=find(c);if(!s)return;var t='السلام عليكم، دي متابعة '+s.name+' (حضور ودرجات). افتح الرابط:\n'+link(s)+'\nأو اكتب الكود: '+s.pcode;
 var p=(s.phone||'').replace(/\D/g,'');if(p.charAt(0)==='0')p='2'+p;window.open('https://wa.me/'+(p.length>=11?p:'')+'?text='+encodeURIComponent(t),'_blank')};
@@ -694,8 +708,9 @@ window.Y_back=function(){Y.cards=null;S.anim=false;render()};
 var old=window.settingsHtml;
 window.settingsHtml=function(){if(Y.cards)return cardsView();var h=old();
 var ls=Y.last?new Date(Y.last).toLocaleString('ar-EG',{day:'numeric',month:'long',hour:'numeric',minute:'2-digit'}):'لسه ما اتنشرش';
-var b='<div class="glass" style="margin-top:12px"><div class="t" style="font-weight:800;font-size:17px">أولياء الأمور (اختياري)</div><div class="sub" style="margin-top:4px">ولي الأمر يدخل بكود الكارت ويشوف حضور ودرجات ابنه بس، من غير أي تعديل. البيانات بتتبعت للسيرفر لما تدوس "انشر" بس. لو مش مفعّل، كل حاجة فضلت على موبايلك.</div>'
+var b='<div class="glass" style="margin-top:12px"><div class="t" style="font-weight:800;font-size:17px">أولياء الأمور (اختياري)</div><div class="sub" style="margin-top:4px">ولي الأمر يدخل بكود الكارت ويشوف حضور ودرجات ابنه بس، من غير أي تعديل. البيانات بتتبعت للسيرفر لوحدها بعد أي تسجيل (لو النشر التلقائي مفعّل)، أو لما تدوس "انشر". لو مش مفعّل، كل حاجة فضلت على موبايلك.</div>'
 +'<div class="sub" style="margin-top:10px">عنوان السيرفر</div><div class="field"><input id="psu" dir="ltr" placeholder="https://..." value="'+esc(Y.url)+'" oninput="psSet(\'url\',this.value)" autocapitalize="off"></div>'
++'<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" '+(Y.auto?'checked':'')+' onchange="psAutoSet(this.checked)"> نشر تلقائي لأولياء الأمور بعد أي تسجيل</label>'
 +'<label class="sub" style="display:flex;gap:8px;align-items:center;margin-top:10px"><input type="checkbox" '+(Y.fees?'checked':'')+' onchange="psSet(\'fees\',this.checked)"> أظهر حالة المصاريف لولي الأمر</label>'
 +(Y.key?'':'<button class="btn ghost full" onclick="psKey()">اعمل مفتاح المدرس</button>')
 +(Y.key&&Y.showKey?'<div class="hint" style="margin-top:10px">مفتاح المدرس (محفوظ على موبايلك بس، ماتبعتوش لحد):<br><bdi dir="ltr" style="font-weight:800;letter-spacing:1px;user-select:all">'+Y.key+'</bdi></div>':'')
