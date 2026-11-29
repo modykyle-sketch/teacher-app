@@ -305,7 +305,7 @@ if(d)o='<span class="badge disc'+b+'">'+dlabel(d)+'</span> ';
 return o+(S.paid[c]?'<span class="badge paid'+b+'"><i></i>دافع الشهر</span>':'<span class="badge unpaid'+b+'"><i></i>لسه ما دفعش</span>')}
 function av(s){var i=S.students.indexOf(s);return '<div class="av" style="background:linear-gradient(135deg,'+grads[i%grads.length]+')">'+s.name.charAt(0)+'</div>'}
 function find(c){c=c.trim().toLowerCase();return S.students.filter(function(s){return s.code.toLowerCase()===c})[0]}
-function toast(t){var e=document.getElementById('toast');e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('show')},1900)}
+function toast(t,long){var e=document.getElementById('toast');if(!e)return;e.textContent=t;e.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(function(){e.classList.remove('show')},long?4200:1900)}
 function normQ(t){return String(t||'').trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')}
 function payQ(v,e){S.q=v;if(e&&e.isComposing)return;S.anim=false;render();var i=document.getElementById('pq');if(i){i.focus();try{i.setSelectionRange(v.length,v.length)}catch(x){}}}
 /* ---- phone: contact picker (Android Chrome only) + Egyptian number cleanup ---- */
@@ -331,19 +331,27 @@ else if(e.kind==='chrome')m=e.secure?'كروم ده مش مفعّل فيه اخ�
 if(!m)return '';m+='<br><span style="opacity:.6;direction:ltr;display:inline-block">'+e.kind+' · secure='+e.secure+' · contacts='+e.nav+' · picker='+e.cm+(e.standalone?' · app':'')+'</span>';
 if(e.android&&e.kind!=='chrome')b='<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;min-height:38px;padding:6px 10px;margin-top:6px;font-size:13px" href="'+chromeLink()+'">افتح في كروم</a>';
 return '<div class="sub" style="margin-top:6px;font-size:12px">'+m+'</div>'+b}
-function cpBtn(w){if(!cpOK())return cpHint();var l=S.cpwho===w&&S.cplist&&S.cplist.length>1?'<div class="sub" style="margin-top:6px">الجهة عندها أكتر من رقم، اختار:</div><div class="chips" style="margin-top:6px;flex-wrap:wrap;overflow:visible">'+S.cplist.map(function(n,i){return '<button class="chip" onclick="cpUse('+i+')" style="direction:ltr">'+esc(n)+'</button>'}).join('')+'</div>':'';
-return '<button type="button" class="btn ghost" style="min-height:40px;padding:6px 12px;margin-top:6px;font-size:13px;width:100%" onclick="cpPick(\''+w+'\')">اختار من جهات الاتصال</button>'+l}
+function cpBtn(w){if(!cpOK())return cpHint();
+var l=S.cpwho===w&&S.cplist&&S.cplist.length>1?'<div class="sub" style="margin-top:6px">الجهة عندها أكتر من رقم، اختار:</div><div class="chips" style="margin-top:6px;flex-wrap:wrap;overflow:visible">'+S.cplist.map(function(n,i){return '<button class="chip" onclick="cpUse('+i+')" style="direction:ltr">'+esc(n)+'</button>'}).join('')+'</div>':'';
+var d=S.cplast?'<div class="sub" style="margin-top:6px;font-size:12px;opacity:.75">آخر محاولة: '+esc(S.cplast)+'</div>':'';
+return '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><button type="button" class="btn ghost" style="min-height:38px;padding:6px 10px;font-size:13px;width:100%" onclick="cpPick(\''+w+'\')">اختار من جهات الاتصال</button>'
++'<button type="button" class="btn ghost" style="min-height:38px;padding:6px 10px;font-size:13px;width:100%" onclick="cpPaste(\''+w+'\')">لصق الرقم</button></div>'+l+d}
 function cpSet(w,n,keep){n=normPhone(n);if(!n){toast('الرقم مش مقروء، اكتبه يدوي');return}
 if(w==='ns')S.ns.phone=n;else if(S.es)S.es.phone=n;else{toast('افتح تعديل الطالب الأول');return}
 if(!keep){S.cplist=null;S.cpwho=null}S.anim=false;render();toast('تم إضافة الرقم '+n)}
-function cpPick(w){try{navigator.contacts.select(['tel'],{multiple:false}).then(function(r){
-if(!r||!r.length)return;
+function cpPick(w){S.cplast='';
+try{navigator.contacts.select(['tel']).then(function(r){
+if(!r||!r.length){S.cplast='المتصفح رجّع فاضي';S.anim=false;render();toast('المتصفح مارجّعش رقم. جرّب تاني، أو الصق الرقم، أو اكتبه يدوي.',1);return}
 var t=(r[0].tel||[]).map(normPhone).filter(function(x){return x});t=t.filter(function(x,i){return t.indexOf(x)===i});
-if(!t.length){toast('الجهة دي مالهاش رقم مسجل');return}
+if(!t.length){S.cplast='الجهة من غير رقم';S.anim=false;render();toast('الجهة دي مالهاش رقم مسجل. اكتب الرقم يدوي.',1);return}
+S.cplast=t.length+' رقم';
 if(t.length===1)cpSet(w,t[0]);else{S.cpwho=w;S.cplist=t;cpSet(w,t[0],1)}
-}).catch(function(e){var n=(e&&e.name)||'';
-toast(n==='NotAllowedError'?'المتصفح رفض قراءة جهات الاتصال. اكتب الرقم، أو افتح الرابط في كروم.':'تعذر فتح جهات الاتصال. اكتب الرقم يدوي.')})}
-catch(e){toast('جهات الاتصال مش متاحة على المتصفح ده. اكتب الرقم يدوي.')}}
+}).catch(function(e){var n=(e&&e.name)||'';S.cplast='خطأ '+n;S.anim=false;render();
+toast(n==='NotAllowedError'?'المتصفح رفض قراءة جهات الاتصال. الصق الرقم أو اكتبه يدوي.':'تعذر فتح جهات الاتصال ('+n+'). الصق الرقم أو اكتبه يدوي.',1)})}
+catch(e){S.cplast='مش مدعوم';S.anim=false;render();toast('جهات الاتصال مش متاحة على المتصفح ده. اكتب الرقم يدوي.',1)}}
+function cpPaste(w){try{if(!navigator.clipboard||!navigator.clipboard.readText){toast('الصق الرقم في الخانة يدوي',1);return}
+navigator.clipboard.readText().then(function(t){var n=normPhone(t);if(!n){toast('مفيش رقم في الحافظة. انسخ الرقم الأول.',1);return}cpSet(w,n)})
+.catch(function(){toast('مش قادر أقرأ الحافظة. الصق الرقم في الخانة يدوي.',1)})}catch(e){toast('الصق الرقم في الخانة يدوي',1)}}
 function cpUse(i){cpSet(S.cpwho,S.cplist[i])}
 /* ---- unpaid months + quick payment ---- */
 function curM(){return dayKey().slice(0,7)}
