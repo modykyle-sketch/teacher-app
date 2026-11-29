@@ -315,24 +315,35 @@ if(plus||d.slice(0,2)==='00'){d=d.replace(/^00/,'');if(d.slice(0,2)==='20')d=d.s
 else if(d.length===12&&d.slice(0,2)==='20')d='0'+d.slice(2);
 else if(d.length===10&&/^1[0125]/.test(d))d='0'+d;
 return d}
-function cpOK(){return !!(navigator.contacts&&navigator.contacts.select&&window.ContactsManager)}
+function cpOK(){return !!(navigator.contacts&&navigator.contacts.select)}
 function envInfo(){var u=navigator.userAgent||'',and=/Android/i.test(u),ios=/iPhone|iPad|iPod/i.test(u);var k='other';
 if(ios)k='ios';else if(and){if(/; wv\)|WhatsApp|FBAN|FBAV|Instagram|Line\/|Snapchat/i.test(u))k='webview';else if(/SamsungBrowser/i.test(u))k='samsung';else if(/Firefox/i.test(u))k='firefox';else if(/EdgA|OPR\/|Opera|UCBrowser|DuckDuckGo/i.test(u))k='otherand';else if(/Chrome\//.test(u))k='chrome';else k='otherand'}
 return{kind:k,android:and,ios:ios,secure:!!window.isSecureContext,nav:!!navigator.contacts,cm:!!window.ContactsManager,standalone:(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}}
 function chromeLink(){return 'intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;end'}
 function cpHint(){var e=envInfo(),m='',b='';
 if(e.ios)m='الآيفون مابيدعمش اختيار جهات الاتصال من المتصفح. اكتب الرقم.';
+else if(!e.android)m='اختيار جهات الاتصال من الجهاز متاح على كروم أندرويد بس. اكتب الرقم هنا، أو من «إضافة عدد كبير» الصق اسم ورقم في كل سطر.';
 else if(e.kind==='webview')m='باين إنك فاتح الرابط جوه متصفح واتساب أو تطبيق تاني. افتحه في كروم عشان زرار جهات الاتصال يشتغل.';
 else if(e.kind==='samsung')m='متصفح سامسونج مابيدعمش اختيار جهات الاتصال. افتح الرابط في كروم.';
 else if(e.kind==='firefox'||e.kind==='otherand')m='المتصفح ده مابيدعمش اختيار جهات الاتصال. افتح الرابط في كروم.';
-else if(e.kind==='chrome')m=e.secure?'كروم ده مش مفعّل فيه اختيار جهات الاتصال. جرّب تحدّث كروم أو افتح الرابط في صفحة كروم عادية (مش تطبيق).':'الصفحة مش على اتصال آمن (https).';
-if(!m)return '';m+='<br><span style="opacity:.6;direction:ltr;display:inline-block">'+e.kind+' · secure='+e.secure+' · contacts='+e.nav+' · picker='+e.cm+(e.standalone?' · app':'')+'</span>';if(e.android&&e.kind!=='chrome')b='<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;min-height:38px;padding:6px 10px;margin-top:6px;font-size:13px" href="'+chromeLink()+'">افتح في كروم</a>';
+else if(e.standalone)m='اختيار جهات الاتصال مش شغال جوه التطبيق المثبت. افتح الرابط في كروم، أو اكتب الرقم.';
+else if(e.kind==='chrome')m=e.secure?'كروم ده مش مفعّل فيه اختيار جهات الاتصال. جرّب تحدّث كروم.':'الصفحة مش على اتصال آمن (https).';
+if(!m)return '';m+='<br><span style="opacity:.6;direction:ltr;display:inline-block">'+e.kind+' · secure='+e.secure+' · contacts='+e.nav+' · picker='+e.cm+(e.standalone?' · app':'')+'</span>';
+if(e.android&&e.kind!=='chrome')b='<a class="btn ghost" style="display:block;text-align:center;text-decoration:none;min-height:38px;padding:6px 10px;margin-top:6px;font-size:13px" href="'+chromeLink()+'">افتح في كروم</a>';
 return '<div class="sub" style="margin-top:6px;font-size:12px">'+m+'</div>'+b}
 function cpBtn(w){if(!cpOK())return cpHint();var l=S.cpwho===w&&S.cplist&&S.cplist.length>1?'<div class="sub" style="margin-top:6px">الجهة عندها أكتر من رقم، اختار:</div><div class="chips" style="margin-top:6px;flex-wrap:wrap;overflow:visible">'+S.cplist.map(function(n,i){return '<button class="chip" onclick="cpUse('+i+')" style="direction:ltr">'+esc(n)+'</button>'}).join('')+'</div>':'';
 return '<button type="button" class="btn ghost" style="min-height:40px;padding:6px 12px;margin-top:6px;font-size:13px;width:100%" onclick="cpPick(\''+w+'\')">اختار من جهات الاتصال</button>'+l}
-function cpSet(w,n){n=normPhone(n);if(w==='ns')S.ns.phone=n;else if(S.es)S.es.phone=n;S.cplist=null;S.cpwho=null;S.anim=false;render();toast('تم إضافة الرقم '+n)}
-function cpPick(w){try{navigator.contacts.select(['tel'],{multiple:false}).then(function(r){if(!r||!r.length)return;var t=(r[0].tel||[]).map(normPhone).filter(function(x){return x});t=t.filter(function(x,i){return t.indexOf(x)===i});
-if(!t.length){toast('الجهة دي مالهاش رقم');return}if(t.length===1)cpSet(w,t[0]);else{S.cpwho=w;S.cplist=t;S.anim=false;render()}}).catch(function(){})}catch(e){toast('جهات الاتصال مش متاحة على المتصفح ده')}}
+function cpSet(w,n,keep){n=normPhone(n);if(!n){toast('الرقم مش مقروء، اكتبه يدوي');return}
+if(w==='ns')S.ns.phone=n;else if(S.es)S.es.phone=n;else{toast('افتح تعديل الطالب الأول');return}
+if(!keep){S.cplist=null;S.cpwho=null}S.anim=false;render();toast('تم إضافة الرقم '+n)}
+function cpPick(w){try{navigator.contacts.select(['tel'],{multiple:false}).then(function(r){
+if(!r||!r.length)return;
+var t=(r[0].tel||[]).map(normPhone).filter(function(x){return x});t=t.filter(function(x,i){return t.indexOf(x)===i});
+if(!t.length){toast('الجهة دي مالهاش رقم مسجل');return}
+if(t.length===1)cpSet(w,t[0]);else{S.cpwho=w;S.cplist=t;cpSet(w,t[0],1)}
+}).catch(function(e){var n=(e&&e.name)||'';
+toast(n==='NotAllowedError'?'المتصفح رفض قراءة جهات الاتصال. اكتب الرقم، أو افتح الرابط في كروم.':'تعذر فتح جهات الاتصال. اكتب الرقم يدوي.')})}
+catch(e){toast('جهات الاتصال مش متاحة على المتصفح ده. اكتب الرقم يدوي.')}}
 function cpUse(i){cpSet(S.cpwho,S.cplist[i])}
 /* ---- unpaid months + quick payment ---- */
 function curM(){return dayKey().slice(0,7)}
