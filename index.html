@@ -103,6 +103,9 @@ nav button{position:relative;flex:1;min-width:0;background:none;border:0;color:v
 nav button svg{width:22px;height:22px;transition:transform .4s var(--ease)}
 nav button.on{color:#06222a}
 nav button.on svg{transform:translateY(-1px) scale(1.12)}
+#fabw button{position:fixed;bottom:calc(max(14px,env(safe-area-inset-bottom)) + 78px);left:14px;z-index:6;border:0;border-radius:999px;padding:13px 18px;font:inherit;font-weight:800;font-size:15px;color:#06222a;background:linear-gradient(135deg,rgba(45,212,191,.95),rgba(34,184,207,.95));box-shadow:0 10px 26px rgba(34,184,207,.45);cursor:pointer;display:flex;align-items:center;gap:6px}
+#fabw button svg{width:18px;height:18px}
+#addst{scroll-margin-top:14px}
 .foot{color:#7587a6;font-size:12px;margin:26px 4px 0;text-align:center}
 .toast{position:fixed;top:16px;left:50%;transform:translate(-50%,-90px);background:rgba(16,29,53,.95);border:1px solid var(--line);padding:10px 18px;border-radius:99px;font-weight:700;font-size:13.5px;z-index:9;transition:transform .5s var(--ease);box-shadow:0 12px 30px rgba(0,0,0,.45)}
 .toast.show{transform:translate(-50%,0)}
@@ -247,6 +250,7 @@ select{font:inherit;color:var(--ink);background:rgba(255,255,255,.07);border:1px
 
 </div>
 <nav id="nav"></nav>
+<div id="fabw"></div>
 <svg width="0" height="0" style="position:absolute"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#34d399"/><stop offset="1" stop-color="#2dd4bf"/></linearGradient></defs></svg>
 <script>
 var levels=['أولى إعدادي','تانية إعدادي','تالتة إعدادي','أولى ثانوي','تانية ثانوي','تالتة ثانوي'];
@@ -309,12 +313,14 @@ function toast(t,long){var e=document.getElementById('toast');if(!e)return;e.tex
 function normQ(t){return String(t||'').trim().toLowerCase().replace(/[\u064B-\u0652\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ة/g,'ه').replace(/ى/g,'ي')}
 function payQ(v,e){S.q=v;if(e&&e.isComposing)return;S.anim=false;render();var i=document.getElementById('pq');if(i){i.focus();try{i.setSelectionRange(v.length,v.length)}catch(x){}}}
 /* ---- phone: contact picker (Android Chrome only) + Egyptian number cleanup ---- */
-function normPhone(t){var d=String(t||'').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)}).replace(/[^\d+]/g,'');
-if(d.indexOf('+')>0)d=d.replace(/\+/g,'');var plus=d.charAt(0)==='+';d=d.replace(/\+/g,'');
-if(plus||d.slice(0,2)==='00'){d=d.replace(/^00/,'');if(d.slice(0,2)==='20')d=d.slice(2);else return (plus?'+':'')+d;if(d.charAt(0)!=='0')d='0'+d}
-else if(d.length===12&&d.slice(0,2)==='20')d='0'+d.slice(2);
-else if(d.length===10&&/^1[0125]/.test(d))d='0'+d;
-return d}
+function normDigits(t){return String(t||'').replace(/[٠-٩]/g,function(c){return '٠١٢٣٤٥٦٧٨٩'.indexOf(c)}).replace(/[۰-۹]/g,function(c){return '۰۱۲۳۴۵۶۷۸۹'.indexOf(c)})}
+function egPhone(t){var d=normDigits(t),cands=d.match(/[+]?\d[\d\s\-()]{7,18}\d/g)||[],i,x;
+for(i=0;i<cands.length;i++){x=cands[i].replace(/[^\d+]/g,'');if(x.indexOf('+')>0)continue;x=x.replace(/\+/g,'');
+if(x.slice(0,2)==='00')x=x.slice(2);
+if(x.slice(0,2)==='20'&&x.length<=12)x=x.slice(2);
+if(x.charAt(0)!=='0')x='0'+x;
+if(/^01[0125]\d{8}$/.test(x))return x}
+return ''}
 function cpOK(){return !!(navigator.contacts&&navigator.contacts.select)}
 function envInfo(){var u=navigator.userAgent||'',and=/Android/i.test(u),ios=/iPhone|iPad|iPod/i.test(u);var k='other';
 if(ios)k='ios';else if(and){if(/; wv\)|WhatsApp|FBAN|FBAV|Instagram|Line\/|Snapchat/i.test(u))k='webview';else if(/SamsungBrowser/i.test(u))k='samsung';else if(/Firefox/i.test(u))k='firefox';else if(/EdgA|OPR\/|Opera|UCBrowser|DuckDuckGo/i.test(u))k='otherand';else if(/Chrome\//.test(u))k='chrome';else k='otherand'}
@@ -336,21 +342,26 @@ var l=S.cpwho===w&&S.cplist&&S.cplist.length>1?'<div class="sub" style="margin-t
 var d=S.cplast?'<div class="sub" style="margin-top:6px;font-size:12px;opacity:.75">آخر محاولة: '+esc(S.cplast)+'</div>':'';
 return '<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px"><button type="button" class="btn ghost" style="min-height:38px;padding:6px 10px;font-size:13px;width:100%" onclick="cpPick(\''+w+'\')">اختار من جهات الاتصال</button>'
 +'<button type="button" class="btn ghost" style="min-height:38px;padding:6px 10px;font-size:13px;width:100%" onclick="cpPaste(\''+w+'\')">لصق الرقم</button></div>'+l+d}
-function cpSet(w,n,keep){n=normPhone(n);if(!n){toast('الرقم مش مقروء، اكتبه يدوي');return}
-if(w==='ns')S.ns.phone=n;else if(S.es)S.es.phone=n;else{toast('افتح تعديل الطالب الأول');return}
-if(!keep){S.cplist=null;S.cpwho=null}S.anim=false;render();toast('تم إضافة الرقم '+n)}
+function cpSet(w,n,keep){var v=egPhone(n);
+if(!v){S.cplast='رجّع «'+normDigits(n).trim().slice(0,40)+'» — مش موبايل مصري';S.anim=false;render();toast('الرقم ده مش موبايل مصري. لازم يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.',1);return}
+if(w==='ns')S.ns.phone=v;else if(S.es)S.es.phone=v;else{toast('افتح تعديل الطالب الأول');return}
+if(!keep){S.cplist=null;S.cpwho=null}S.anim=false;render();toast('تم إضافة الرقم '+v)}
 function cpPick(w){S.cplast='';
 try{navigator.contacts.select(['tel']).then(function(r){
-if(!r||!r.length){S.cplast='المتصفح رجّع فاضي';S.anim=false;render();toast('المتصفح مارجّعش رقم. جرّب تاني، أو الصق الرقم، أو اكتبه يدوي.',1);return}
-var t=(r[0].tel||[]).map(normPhone).filter(function(x){return x});t=t.filter(function(x,i){return t.indexOf(x)===i});
-if(!t.length){S.cplast='الجهة من غير رقم';S.anim=false;render();toast('الجهة دي مالهاش رقم مسجل. اكتب الرقم يدوي.',1);return}
-S.cplast=t.length+' رقم';
+if(!r||!r.length){S.cplast='المتصفح رجّع من غير جهة (ممكن تكون لغيت الاختيار)';S.anim=false;render();toast('المتصفح مارجّعش رقم. جرّب تاني، أو انسخ الرقم واضغط «لصق الرقم»، أو اكتبه يدوي.',1);return}
+var raw=(r[0].tel||[]).map(function(x){return String(x&&(x.number!==undefined)?x.number:x)});
+if(!raw.length){S.cplast='الجهة من غير رقم مسجل';S.anim=false;render();toast('الجهة دي مالهاش رقم مسجل. اكتب الرقم يدوي.',1);return}
+var t=raw.map(egPhone).filter(function(x){return x});t=t.filter(function(x,i){return t.indexOf(x)===i});
+if(!t.length){S.cplast='رجّع «'+raw.join('، ').slice(0,40)+'» — مش موبايل مصري';S.anim=false;render();toast('الرقم المتسجل للجهة دي مش موبايل مصري. اكتبه يدوي.',1);return}
+S.cplast='رجّع '+t.length+' رقم صح';
 if(t.length===1)cpSet(w,t[0]);else{S.cpwho=w;S.cplist=t;cpSet(w,t[0],1)}
-}).catch(function(e){var n=(e&&e.name)||'';S.cplast='خطأ '+n;S.anim=false;render();
-toast(n==='NotAllowedError'?'المتصفح رفض قراءة جهات الاتصال. الصق الرقم أو اكتبه يدوي.':'تعذر فتح جهات الاتصال ('+n+'). الصق الرقم أو اكتبه يدوي.',1)})}
+}).catch(function(e){var n=(e&&e.name)||'';S.cplast='خطأ '+(n||'مجهول');S.anim=false;render();
+toast(n==='NotAllowedError'?'المتصفح رفض قراءة جهات الاتصال. الصق الرقم أو اكتبه يدوي.':'تعذر فتح جهات الاتصال ('+(n||'مجهول')+'). الصق الرقم أو اكتبه يدوي.',1)})}
 catch(e){S.cplast='مش مدعوم';S.anim=false;render();toast('جهات الاتصال مش متاحة على المتصفح ده. اكتب الرقم يدوي.',1)}}
 function cpPaste(w){try{if(!navigator.clipboard||!navigator.clipboard.readText){toast('الصق الرقم في الخانة يدوي',1);return}
-navigator.clipboard.readText().then(function(t){var n=normPhone(t);if(!n){toast('مفيش رقم في الحافظة. انسخ الرقم الأول.',1);return}cpSet(w,n)})
+navigator.clipboard.readText().then(function(t){var v=egPhone(t);
+if(!v){var c=normDigits(t).trim(),has=/\d/.test(c);S.cplast=has?'الحافظة فيها «'+c.slice(0,40)+'» — مش موبايل مصري':'الحافظة مفيهاش رقم';S.anim=false;render();toast(has?'الرقم اللي في الحافظة مش موبايل مصري صحيح. انسخ رقم يبدأ بـ 010 أو 011 أو 012 أو 015.':'مفيش رقم في الحافظة. انسخ الرقم الأول.',1);return}
+cpSet(w,v)})
 .catch(function(){toast('مش قادر أقرأ الحافظة. الصق الرقم في الخانة يدوي.',1)})}catch(e){toast('الصق الرقم في الخانة يدوي',1)}}
 function cpUse(i){cpSet(S.cpwho,S.cplist[i])}
 /* ---- unpaid months + quick payment ---- */
@@ -534,13 +545,16 @@ function chMonth(d){var p=S.month.split('-'),y=+p[0],m=+p[1]-1+d;while(m<0){m+=1
 function sessionsOf(g){return Object.keys(S.att).filter(function(d){var a=S.att[d];return S.students.some(function(s){return s.group===g&&a[s.code]})}).length}
 function attOf(code){return Object.keys(S.att).filter(function(d){return S.att[d][code]}).length}
 function nextCode(){do{S.ncode++}while(find(String(S.ncode)));return String(S.ncode)}
-function addStudent(){var n=S.ns.name.trim(),p=normPhone(S.ns.phone),c=(S.ns.code||'').trim();if(!n){toast('اكتب اسم الطالب');return}if(!S.group||!grp(S.group)){toast('اختار مجموعة الأول');return}
+function addStudent(){var n=S.ns.name.trim(),p=egPhone(S.ns.phone),c=(S.ns.code||'').trim();if(!n){toast('اكتب اسم الطالب');return}if(!S.group||!grp(S.group)){toast('اختار مجموعة الأول');return}
+if(S.ns.phone.trim()&&!p){toast('رقم الموبايل مش صحيح. لازم يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.');return}
 if(c){if(!/^[\x21-\x7e]+$/.test(c)||c.length>12){toast('الكود حروف إنجليزي وأرقام بس وبدون مسافات');return}if(find(c)){toast('الكود ده مستخدم قبل كده');return}}else c=nextCode();
 S.students.push({code:c,name:n,group:S.group,phone:p,since:dayKey().slice(0,7)});S.ns={name:'',phone:'',code:''};save();S.anim=false;render();toast('تمت إضافة الطالب. كوده '+c)}
 function bulkAdd(){var lines=(S.bulk||'').split(/\n/).map(function(x){return x.trim()}).filter(Boolean);if(!lines.length){toast('الصق أسماء الطلاب، كل اسم في سطر');return}if(!S.group||!grp(S.group)){toast('اختار مجموعة الأول');return}
-lines.forEach(function(l){var p=l.split(/[\t,،]/);S.students.push({code:nextCode(),name:p[0].trim(),group:S.group,phone:normPhone(p[1]||''),since:dayKey().slice(0,7)})});S.bulk='';save();S.anim=false;render();toast('تمت إضافة '+lines.length+' طالب')}
+var bad=[];
+lines.forEach(function(l){var p=l.split(/[\t,،]/),ph=egPhone(p[1]||'');if((p[1]||'').trim()&&!ph)bad.push(p[1].trim());S.students.push({code:nextCode(),name:p[0].trim(),group:S.group,phone:ph,since:dayKey().slice(0,7)})});S.bulk='';save();S.anim=false;render();
+toast(bad.length?'تمت إضافة '+lines.length+' طالب. '+bad.length+' رقم مش موبايل مصري اتجاهل: '+bad.slice(0,3).join('، '):'تمت إضافة '+lines.length+' طالب',bad.length?1:0)}
 function editStudent(c){var s=find(c);S.es=S.es&&S.es.code===c?null:{code:c,name:s.name,phone:s.phone||'',group:s.group,since:s.since||dayKey().slice(0,7)};S.anim=false;render()}
-function saveStudentEdit(){var e=S.es,s=find(e.code);if(!e.name.trim()){toast('اكتب الاسم');return}s.name=e.name.trim();s.phone=normPhone(e.phone);s.group=+e.group;if(/^\d{4}-\d{2}$/.test(e.since||''))s.since=e.since;S.es=null;save();S.anim=false;render();toast('تم الحفظ')}
+function saveStudentEdit(){var e=S.es,s=find(e.code);if(!e.name.trim()){toast('اكتب الاسم');return}var ph=egPhone(e.phone);if(e.phone.trim()&&!ph){toast('رقم الموبايل مش صحيح. لازم يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.');return}s.name=e.name.trim();s.phone=ph;s.group=+e.group;if(/^\d{4}-\d{2}$/.test(e.since||''))s.since=e.since;S.es=null;save();S.anim=false;render();toast('تم الحفظ')}
 function delStudent(c){if(S.sure!=='st'+c){S.sure='st'+c;S.anim=false;render();return}
 S.students=S.students.filter(function(s){return s.code!==c});S.exams.forEach(function(e){delete e.scores[c];if(e.absent)delete e.absent[c]});Object.keys(S.att).forEach(function(d){delete S.att[d][c]});Object.keys(S.pay).forEach(function(m){delete S.pay[m][c]});delete S.disc[c];S.sure=null;S.es=null;save();S.anim=false;render();toast('تم حذف الطالب')}
 function studentMgmt(){var list=S.students.filter(function(s){return s.group===S.group}),h='';
@@ -625,6 +639,7 @@ syncDay();
 var names=[['الحضور',ico.att],['المدفوعات',ico.fee],['الدرجات',ico.gr],['المجموعات',ico.grp],['الإعدادات',ico.par],['الإيرادات',ico.rev]];
 document.getElementById('nav').innerHTML='<div class="ind" style="--i:'+S.tab+'"></div>'+names.map(function(t,i){return '<button class="'+(S.tab===i?'on':'')+'" onclick="setTab('+i+')">'+t[1]+'<span>'+t[0]+'</span></button>'}).join('');
 var h='',noan=';animation:none',G=grp(S.group);
+document.getElementById('fabw').innerHTML=(S.tab<4&&!S.who)?'<button onclick="goAdd()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>طالب</button>':'';
 var noG='<div class="hint" style="margin-top:14px">مفيش مجموعات. أضف أول مجموعة من تبويب المجموعات.</div>';
 if(S.tab===0){
 if(!G){h+=welcomeHtml()}else{h+=backupWarn();
@@ -666,7 +681,7 @@ h+='<div class="sec"><h2>'+(f.id?'تعديل المجموعة':'مجموعة ج�
 h+='<div class="sec"><h2>مجموعاتك</h2><span class="sub">'+S.groups.length+' مجموعات</span></div>';
 h+='<button class="btn ghost" style="width:100%;margin-bottom:12px" onclick="openCards(\'all\')">باركودات كل المجموعات (طباعة A4)</button>';
 h+=S.groups.map(function(g,i){var cnt=S.students.filter(function(s){return s.group===g.id}).length;return '<div class="gcard" style="animation-delay:'+(S.anim?i*70:0)+'ms'+(S.anim?'':noan)+'"><div class="top"><div class="ic" style="background:linear-gradient(135deg,'+grads[g.level%grads.length]+')">'+(g.level%3+1)+'</div><div class="info"><div class="nm">'+esc(g.name)+'</div><div class="meta">'+sched(g)+' · '+(g.fee||0)+' ج/شهر</div><span class="tag">'+levels[g.level]+'</span></div><div class="sub">'+cnt+' طلاب</div></div><div class="acts"><button class="btn ghost" onclick="S.group='+g.id+';setTab(0)">فتح</button><button class="btn ghost" onclick="openCards('+g.id+')">باركودات</button><button class="btn ghost" onclick="editGroup('+g.id+')">تعديل</button><button class="btn danger'+(S.sure===g.id?' sure':'')+'" onclick="delGroup('+g.id+')">'+(S.sure===g.id?'تأكيد الحذف':'حذف')+'</button></div></div>'}).join('');
-if(G){h+='<div class="sec"><h2>إضافة طالب</h2></div><div class="glass"><div class="sub">للمجموعة المختارة: '+esc(G.name)+'</div>'+chips().replace('class="chips"','class="chips" style="margin-top:8px"')+'<label>اسم الطالب</label><input value="'+esc(S.ns.name)+'" oninput="S.ns.name=this.value" placeholder="اسم الطالب"><div class="two"><div><label>موبايل ولي الأمر (اختياري)</label><input inputmode="tel" value="'+esc(S.ns.phone)+'" oninput="S.ns.phone=this.value" placeholder="01xxxxxxxxx" style="direction:ltr">'+cpBtn('ns')+'</div><div><label>الكود (اختياري)</label><input value="'+esc(S.ns.code||'')+'" oninput="S.ns.code=this.value" placeholder="تلقائي" style="direction:ltr;text-align:center"></div></div><button class="btn full" onclick="addStudent()">إضافة الطالب</button></div>'+studentMgmt()}
+if(G){h+='<div class="sec" id="addst"><h2>إضافة طالب</h2></div><div class="glass"><div class="sub">للمجموعة المختارة: '+esc(G.name)+'</div>'+chips().replace('class="chips"','class="chips" style="margin-top:8px"')+'<label>اسم الطالب</label><input value="'+esc(S.ns.name)+'" oninput="S.ns.name=this.value" placeholder="اسم الطالب"><div class="two"><div><label>موبايل ولي الأمر (اختياري)</label><input inputmode="tel" value="'+esc(S.ns.phone)+'" oninput="S.ns.phone=this.value" placeholder="01xxxxxxxxx" style="direction:ltr">'+cpBtn('ns')+'</div><div><label>الكود (اختياري)</label><input value="'+esc(S.ns.code||'')+'" oninput="S.ns.code=this.value" placeholder="تلقائي" style="direction:ltr;text-align:center"></div></div><button class="btn full" onclick="addStudent()">إضافة الطالب</button></div>'+studentMgmt()}
 }else if(S.tab===5){
 h+=revTabHtml();
 }else{
@@ -674,8 +689,11 @@ h+=settingsHtml();
 }
 var v=document.getElementById('view');v.innerHTML=h;v.style.animation=S.anim?'':'none';
 Array.prototype.forEach.call(document.querySelectorAll('.btn'),function(b){b.onpointerdown=ripple})}
+function goAdd(){if(!S.groups.length){S.tab=3;S.anim=true;render();window.scrollTo(0,0);toast('أضف مجموعة الأول');return}
+S.tab=3;S.cards=null;S.anim=false;render();
+setTimeout(function(){var e=document.getElementById('addst');if(!e)return;e.scrollIntoView({behavior:'smooth',block:'start'});var i=document.querySelector('#addst + .glass input');if(i)i.focus({preventScroll:true})},80)}
 function go(){scan(document.getElementById('code').value)}
-function enter(){var c=S.pc.trim().toLowerCase(),p=S.pp.trim();
+function enter(){var c=S.pc.trim().toLowerCase(),p=egPhone(S.pp)||S.pp.trim();
 var s=S.students.filter(function(x){return x.code.toLowerCase()===c&&x.phone===p})[0];S.who=s||null;S.err=s?'':'الكود أو رقم الموبايل غلط';S.anim=false;render()}
 /* ---- parent sync (optional). Data stays on the phone unless he sets a server address and taps publish. ---- */
 (function(){
