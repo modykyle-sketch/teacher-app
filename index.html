@@ -346,18 +346,21 @@ function cpSet(w,n,keep){var v=egPhone(n);
 if(!v){S.cplast='رجّع «'+normDigits(n).trim().slice(0,40)+'» — مش موبايل مصري';S.anim=false;render();toast('الرقم ده مش موبايل مصري. لازم يبدأ بـ 010 أو 011 أو 012 أو 015 ويكون 11 رقم.',1);return}
 if(w==='ns')S.ns.phone=v;else if(S.es)S.es.phone=v;else{toast('افتح تعديل الطالب الأول');return}
 if(!keep){S.cplist=null;S.cpwho=null}S.anim=false;render();toast('تم إضافة الرقم '+v)}
-function cpPick(w){S.cplast='';
+function cpPick(w){S.cplast='بيفتح جهات الاتصال…';S.anim=false;render();
+try{localStorage.setItem('cpPend',String(Date.now()))}catch(e){}
 try{navigator.contacts.select(['tel']).then(function(r){
+try{localStorage.removeItem('cpPend')}catch(e){}
 if(!r||!r.length){S.cplast='المتصفح رجّع من غير جهة (ممكن تكون لغيت الاختيار)';S.anim=false;render();toast('المتصفح مارجّعش رقم. جرّب تاني، أو انسخ الرقم واضغط «لصق الرقم»، أو اكتبه يدوي.',1);return}
 var raw=(r[0].tel||[]).map(function(x){return String(x&&(x.number!==undefined)?x.number:x)});
-if(!raw.length){S.cplast='الجهة من غير رقم مسجل';S.anim=false;render();toast('الجهة دي مالهاش رقم مسجل. اكتب الرقم يدوي.',1);return}
+if(!raw.length){S.cplast='الجهة «'+String((r[0].name&&r[0].name[0])||'').slice(0,25)+'» من غير رقم مسجل';S.anim=false;render();toast('الجهة دي مالهاش رقم مسجل. اكتب الرقم يدوي.',1);return}
 var t=raw.map(egPhone).filter(function(x){return x});t=t.filter(function(x,i){return t.indexOf(x)===i});
 if(!t.length){S.cplast='رجّع «'+raw.join('، ').slice(0,40)+'» — مش موبايل مصري';S.anim=false;render();toast('الرقم المتسجل للجهة دي مش موبايل مصري. اكتبه يدوي.',1);return}
 S.cplast='رجّع '+t.length+' رقم صح';
 if(t.length===1)cpSet(w,t[0]);else{S.cpwho=w;S.cplist=t;cpSet(w,t[0],1)}
-}).catch(function(e){var n=(e&&e.name)||'';S.cplast='خطأ '+(n||'مجهول');S.anim=false;render();
+}).catch(function(e){try{localStorage.removeItem('cpPend')}catch(x){}var n=(e&&e.name)||'',m=(e&&e.message)||'';S.cplast='خطأ '+(n||'مجهول')+(m?': '+m.slice(0,50):'');S.anim=false;render();
 toast(n==='NotAllowedError'?'المتصفح رفض قراءة جهات الاتصال. الصق الرقم أو اكتبه يدوي.':'تعذر فتح جهات الاتصال ('+(n||'مجهول')+'). الصق الرقم أو اكتبه يدوي.',1)})}
-catch(e){S.cplast='مش مدعوم';S.anim=false;render();toast('جهات الاتصال مش متاحة على المتصفح ده. اكتب الرقم يدوي.',1)}}
+catch(e){try{localStorage.removeItem('cpPend')}catch(x){}S.cplast='مش مدعوم';S.anim=false;render();toast('جهات الاتصال مش متاحة على المتصفح ده. اكتب الرقم يدوي.',1)}}
+try{var cpT=+localStorage.getItem('cpPend');if(cpT&&Date.now()-cpT>8000){S.cplast='المتصفح قفل الصفحة قبل ما يرجّع الرقم. افتح التطبيق من كروم مباشرة (مش من جوه واتساب) وجرب تاني، أو انسخ الرقم واضغط «لصق الرقم».';localStorage.removeItem('cpPend')}}catch(e){}
 function cpPaste(w){try{if(!navigator.clipboard||!navigator.clipboard.readText){toast('الصق الرقم في الخانة يدوي',1);return}
 navigator.clipboard.readText().then(function(t){var v=egPhone(t);
 if(!v){var c=normDigits(t).trim(),has=/\d/.test(c);S.cplast=has?'الحافظة فيها «'+c.slice(0,40)+'» — مش موبايل مصري':'الحافظة مفيهاش رقم';S.anim=false;render();toast(has?'الرقم اللي في الحافظة مش موبايل مصري صحيح. انسخ رقم يبدأ بـ 010 أو 011 أو 012 أو 015.':'مفيش رقم في الحافظة. انسخ الرقم الأول.',1);return}
