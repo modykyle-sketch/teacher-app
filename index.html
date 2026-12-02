@@ -621,6 +621,7 @@ function backupWarn(){if(!S.students.length)return '';var d=S.lastBackup?daysAgo
 function isInstalled(){return (window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||navigator.standalone===true}
 function absDayLabel(k){var t=new Date(k+'T12:00:00');return dayNames[(t.getDay()+1)%7]+' '+t.getDate()+' '+monthsAr[t.getMonth()]}
 function openAbs(d){S.abs=d||dayKey();S.prof=null;S.wiz=null;S.undoq=null;S.payq=null;S.cards=null;S.anim=true;render();window.scrollTo(0,0)}
+function absPick(v){if(!/^\d{4}-\d{2}-\d{2}$/.test(v||''))return;var td=dayKey();if(v>td)v=td;S.abs=v;S.anim=false;render()}
 function absStep(n){var d=S.abs||dayKey(),t=new Date(d+'T12:00:00');t.setDate(t.getDate()+n);var k=dayKey(t);if(k>dayKey())return;S.abs=k;S.anim=false;render()}
 function absWa(code,gid){var s=findIn(code,gid)||find(code);if(!s)return;var g=grp(gid),d=S.abs||dayKey();
 var p=(s.phone||'').replace(/\D/g,'');if(!p)return;if(p.charAt(0)==='0')p='2'+p;
@@ -637,7 +638,10 @@ h+='<div class="glass"><div style="text-align:center;white-space:nowrap"><div cl
 +'<div class="acts" style="margin-top:12px;gap:8px;flex-wrap:nowrap">'
 +'<button class="chip" style="flex:1;justify-content:center;padding:10px 8px" onclick="absStep(-1)">اليوم اللي قبله</button>'
 +'<button class="chip" style="flex:1;justify-content:center;padding:10px 8px;'+(d>=td?'opacity:.35':'')+'" onclick="absStep(1)">اليوم اللي بعده</button>'
-+'</div></div>';
++'</div>'
++'<label style="display:block;margin-top:12px;font-size:13px;color:var(--ink2)">أو اختار يوم من التقويم</label>'
++'<input id="absd" type="date" max="'+td+'" value="'+d+'" onchange="absPick(this.value)" style="width:100%;margin-top:6px;min-height:46px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);padding:10px 12px;font-family:inherit;font-size:15px;direction:ltr;text-align:center">'
++'</div>';
 if(!withSess){h+='<div class="hint" style="margin-top:14px">مفيش حضور متسجل فى اليوم ده. سجل حصة الأول من تبويب الحضور.</div>';return h}
 h+='<div class="glass" style="margin-top:10px"><div class="t" style="font-weight:800;font-size:17px">'+(tot?tot+' غايب':'مفيش حد غايب')+'</div><div class="sub" style="margin-top:4px">'+(tot?'فى '+withSess+' '+(withSess===1?'مجموعة':'مجموعات')+' · دوس واتساب عشان تبعت لولي الأمر':'كل الطلاب اللى اتسجلوا حضور')+(clean?' · '+clean+' '+(clean===1?'مجموعة كلها حاضر':'مجموعات كلها حاضر'):'')+'</div></div>';
 rows.forEach(function(r,i){
@@ -657,7 +661,7 @@ if(S.pending){var d=S.pending.data;h+='<div class="hint" style="margin-top:10px"
 h+='</div>';
 h+='<div class="glass" style="margin-top:12px"><div class="t" style="font-weight:800;font-size:17px">تثبيت التطبيق على الموبايل</div><div class="sub" style="margin-top:4px">'+(isInstalled()?'التطبيق متثبّت وشغال بدون إنترنت.':'بعد التثبيت بيفتح زي أي تطبيق وبيشتغل بدون إنترنت.')+'</div>'+(S.ip?'<button class="btn full" onclick="S.ip.prompt()">ثبّت التطبيق</button>':'')+'<div class="sub" style="margin-top:8px"><b>أندرويد (كروم):</b> القايمة ⋮ ثم "تثبيت التطبيق" أو "إضافة إلى الشاشة الرئيسية".<br><b>آيفون (سفاري):</b> زر المشاركة ثم "إضافة إلى الشاشة الرئيسية".</div><div class="sub" style="margin-top:8px">حماية التخزين: '+(S.persisted?'مفعّلة':'عادية (النسخة الاحتياطية مهمة)')+'</div></div>';
 h+='<div class="glass" style="margin-top:12px"><div class="t" style="font-weight:800;font-size:17px">البيانات</div><button class="btn ghost full" onclick="loadSample()">'+(S.sure==='sample'?'تأكيد: استبدال بالبيانات التجريبية':'تحميل بيانات تجريبية')+'</button><button class="btn danger full" onclick="wipeAll()">'+(S.sure==='wipe'?'تأكيد مسح كل البيانات':'مسح كل البيانات')+'</button></div>';
-return h+'<div class="sub" style="text-align:center;margin:16px 0 90px">الحضور والمدفوعات · نسخة 21 · شغال على موبايلك بدون سيرفر</div>'}
+return h+'<div class="sub" style="text-align:center;margin:16px 0 90px">الحضور والمدفوعات · نسخة 22 · شغال على موبايلك بدون سيرفر</div>'}
 function welcomeHtml(){return '<div class="glass" style="margin-top:14px;text-align:center;padding:22px 16px"><div class="wnm" style="font-size:22px">أهلا يا أستاذ محمود</div><div class="sub" style="margin:8px 0 14px">ابدأ بإضافة مجموعة، وبعدها أضف الطلاب. كل بياناتك بتتحفظ على موبايلك بس.</div><button class="btn full" onclick="setTab(3)">إضافة أول مجموعة</button><button class="btn ghost full" onclick="loadSample()">جرّب ببيانات تجريبية</button></div>'}
 window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();S.ip=e;if(S.tab===4)render()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden){syncDay();S.anim=false;if(!CAM.run)render()}});
